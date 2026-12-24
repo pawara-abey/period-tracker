@@ -1,0 +1,883 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Bloom — Period & Cycle Tracker</title>
+<style>
+  :root {
+    --bg: #fff6f9;
+    --bg-grad: radial-gradient(circle at 12% 8%, #ffe3ee 0%, transparent 45%),
+               radial-gradient(circle at 90% 18%, #ebe3ff 0%, transparent 45%),
+               radial-gradient(circle at 50% 100%, #ffe9df 0%, transparent 50%),
+               #fff7fa;
+    --card: rgba(255, 255, 255, 0.84);
+    --card-solid: #ffffff;
+    --text: #36242f;
+    --muted: #846979;
+    --pink: #f48fb1;
+    --pink-soft: #ffe4ee;
+    --lavender: #b39ddb;
+    --lavender-soft: #efe9fc;
+    --peach: #ffab91;
+    --peach-soft: #ffece5;
+    --accent: #e75c90;
+    --danger: #e05d6f;
+    --border: rgba(231, 92, 144, 0.14);
+    --shadow: 0 14px 34px rgba(178, 86, 126, 0.10);
+    --ring-bg: rgba(244, 143, 177, 0.18);
+    --glass-overlay: rgba(255, 246, 249, 0.72);
+  }
+  [data-theme="dark"] {
+    --bg: #171117;
+    --bg-grad: radial-gradient(circle at 15% 10%, rgba(240, 98, 146, 0.18) 0%, transparent 45%),
+               radial-gradient(circle at 88% 16%, rgba(149, 117, 205, 0.18) 0%, transparent 45%),
+               radial-gradient(circle at 50% 100%, rgba(255, 138, 101, 0.12) 0%, transparent 50%),
+               #151016;
+    --card: rgba(38, 28, 37, 0.82);
+    --card-solid: #261c25;
+    --text: #faedf4;
+    --muted: #bfa3b4;
+    --pink: #f06292;
+    --pink-soft: rgba(240, 98, 146, 0.18);
+    --lavender: #9d7ee0;
+    --lavender-soft: rgba(157, 126, 224, 0.20);
+    --peach: #ff8a65;
+    --peach-soft: rgba(255, 138, 101, 0.18);
+    --accent: #f48fb1;
+    --border: rgba(244, 143, 177, 0.16);
+    --shadow: 0 16px 36px rgba(0, 0, 0, 0.42);
+    --ring-bg: rgba(244, 143, 177, 0.15);
+    --glass-overlay: rgba(21, 16, 22, 0.78);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Sinhala", sans-serif;
+    background: var(--bg-grad);
+    background-color: var(--bg);
+    color: var(--text);
+    min-height: 100dvh;
+    padding-bottom: 104px;
+    background-size: cover;
+    background-position: center;
+    background-attachment: scroll;
+    transition: background-color 0.3s, color 0.3s;
+    overflow-x: hidden;
+  }
+  body.has-bg::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background: var(--glass-overlay);
+    backdrop-filter: blur(10px);
+    z-index: -1;
+  }
+  .petals { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+  .petal {
+    position: absolute; top: -20px; width: 11px; height: 11px;
+    background: linear-gradient(135deg, var(--pink), var(--lavender));
+    opacity: 0.20; border-radius: 65% 0 65% 0; animation: fall linear infinite;
+  }
+  @keyframes fall {
+    0% { transform: translateY(-20px) rotate(0deg); }
+    100% { transform: translateY(110vh) rotate(360deg); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .petal, .fade-in, .celebrate, .sheet { animation: none !important; transition: none !important; }
+  }
+  .app { max-width: 470px; margin: 0 auto; padding: 16px 16px 24px; position: relative; z-index: 1; }
+  .header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 16px; padding: 10px 14px; border-radius: 22px;
+    background: var(--card); border: 1px solid var(--border);
+    backdrop-filter: blur(14px); box-shadow: var(--shadow);
+  }
+  .user-info { display: flex; align-items: center; gap: 11px; }
+  .avatar {
+    width: 44px; height: 44px; border-radius: 16px;
+    background: linear-gradient(135deg, var(--pink), var(--lavender));
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-weight: 800; overflow: hidden;
+    box-shadow: 0 6px 16px rgba(231, 92, 144, 0.25);
+  }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .header-actions { display: flex; gap: 7px; }
+  .icon-btn {
+    border: 1px solid var(--border); background: var(--card-solid); color: var(--text);
+    border-radius: 14px; padding: 8px 11px; font-size: 12.5px; font-weight: 700;
+    cursor: pointer; transition: transform 0.15s, background 0.2s;
+  }
+  .icon-btn:active { transform: scale(0.93); }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 26px;
+    padding: 18px; margin-bottom: 14px; backdrop-filter: blur(14px); box-shadow: var(--shadow);
+  }
+  .fade-in { animation: fadeIn 0.32s cubic-bezier(.22,.61,.36,1); }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .phase-pills { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .phase-pill {
+    font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+    background: var(--lavender-soft); color: var(--muted); border: 1px solid transparent;
+  }
+  .phase-pill.active {
+    background: var(--pink-soft); color: var(--accent); border-color: rgba(231, 92, 144, 0.32);
+  }
+  .ring-wrap {
+    position: relative; width: 244px; height: 244px; margin: 8px auto 12px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .ring-wrap > svg { transform: rotate(-90deg); width: 244px; height: 244px; filter: drop-shadow(0 8px 18px rgba(231, 92, 144, 0.18)); }
+  .ring-bg { fill: none; stroke: var(--ring-bg); stroke-width: 15; }
+  .ring-fg {
+    fill: none; stroke: url(#ringGrad); stroke-width: 15; stroke-linecap: round;
+    transition: stroke-dashoffset 0.9s cubic-bezier(.22,.61,.36,1);
+  }
+  .ring-center { position: absolute; text-align: center; padding: 0 24px; }
+  .ring-day { font-size: 36px; font-weight: 900; letter-spacing: -0.5px; line-height: 1.05; color: var(--accent); }
+  .ring-phase { font-size: 14px; font-weight: 800; margin-top: 3px; }
+  .ring-sub { font-size: 12px; color: var(--muted); margin-top: 4px; font-weight: 600; }
+  .meta-strip {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin: 10px 0 12px;
+  }
+  .meta-box {
+    background: var(--pink-soft); border-radius: 18px; padding: 10px 12px; text-align: left;
+  }
+  .meta-box.alt { background: var(--lavender-soft); }
+  .meta-lbl { font-size: 11px; color: var(--muted); font-weight: 700; }
+  .meta-val { font-size: 13.5px; font-weight: 800; margin-top: 2px; }
+  .btn-row { display: flex; gap: 10px; margin-top: 10px; }
+  .btn {
+    flex: 1; border: none; border-radius: 18px; padding: 13px 14px;
+    font-size: 13.5px; font-weight: 800; cursor: pointer;
+    background: linear-gradient(135deg, var(--pink), var(--accent));
+    color: #fff; box-shadow: 0 8px 20px rgba(231, 92, 144, 0.28);
+    transition: transform 0.14s, filter 0.2s;
+  }
+  .btn:active { transform: scale(0.95); }
+  .btn.secondary { background: var(--lavender-soft); color: var(--text); box-shadow: none; border: 1px solid var(--border); }
+  .btn.danger { background: var(--danger); color: #fff; box-shadow: none; }
+  .btn.small { padding: 9px 12px; font-size: 12px; border-radius: 13px; }
+  .tip-box {
+    background: linear-gradient(135deg, var(--pink-soft), var(--peach-soft));
+    border: 1px solid var(--border); border-radius: 22px; padding: 15px;
+    font-size: 13.5px; line-height: 1.55;
+  }
+  .alert-box {
+    background: var(--peach-soft); border: 1px solid rgba(255, 138, 101, 0.45);
+    border-radius: 18px; padding: 12px 14px; font-size: 12.8px; margin-bottom: 12px; line-height: 1.5;
+  }
+  .disclaimer { font-size: 11px; color: var(--muted); text-align: center; margin-top: 8px; line-height: 1.45; }
+  /* Calendar */
+  .cal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; }
+  .cal-dow { font-size: 11px; font-weight: 800; color: var(--muted); padding-bottom: 4px; }
+  .cal-day {
+    aspect-ratio: 1; border-radius: 14px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; font-size: 13px; font-weight: 700;
+    cursor: pointer; position: relative; border: 1.5px solid transparent; transition: transform 0.12s;
+  }
+  .cal-day:active { transform: scale(0.92); }
+  .cal-day.today { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .cal-day.period { background: linear-gradient(135deg, var(--pink), var(--accent)); color: #fff; }
+  .cal-day.predicted { background: var(--pink-soft); color: var(--accent); border-style: dashed; border-color: var(--pink); }
+  .cal-day.fertile { background: var(--lavender-soft); color: var(--text); }
+  .cal-day.ovulation { background: linear-gradient(135deg, var(--lavender), #7e57c2); color: #fff; }
+  .cal-day .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--peach); position: absolute; bottom: 4px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11.5px; margin-top: 14px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch { width: 12px; height: 12px; border-radius: 4px; display: inline-block; }
+  /* Forms */
+  label { display: block; font-size: 12.5px; font-weight: 700; margin: 11px 0 5px; color: var(--muted); }
+  input[type="text"], input[type="number"], input[type="date"], input[type="password"], select, textarea {
+    width: 100%; padding: 11px 13px; border-radius: 15px; border: 1px solid var(--border);
+    background: var(--card-solid); color: var(--text); font-family: inherit; font-size: 14px; outline: none;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 4px; }
+  .chip {
+    padding: 7px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+    border: 1px solid var(--border); background: var(--card-solid); color: var(--text);
+    cursor: pointer; user-select: none; transition: all 0.14s;
+  }
+  .chip.active { background: linear-gradient(135deg, var(--pink), var(--accent)); color: #fff; border-color: transparent; }
+  /* Floating Bottom Nav */
+  .nav {
+    position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+    width: calc(100% - 24px); max-width: 454px;
+    background: var(--card); backdrop-filter: blur(18px);
+    border: 1px solid var(--border); border-radius: 26px;
+    display: flex; justify-content: space-around; padding: 7px 6px;
+    z-index: 20; box-shadow: var(--shadow);
+  }
+  .nav button {
+    background: none; border: none; color: var(--muted);
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    font-size: 10.5px; font-weight: 700; cursor: pointer; padding: 6px 10px; border-radius: 18px;
+    transition: all 0.18s;
+  }
+  .nav button.active { color: var(--accent); background: var(--pink-soft); }
+  .nav svg { width: 20px; height: 20px; }
+  /* Lists & Insights */
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat { background: var(--pink-soft); border-radius: 20px; padding: 14px; text-align: center; }
+  .stat:last-child { background: var(--lavender-soft); }
+  .stat .val { font-size: 26px; font-weight: 900; color: var(--accent); }
+  .stat .lbl { font-size: 12px; color: var(--muted); font-weight: 700; }
+  .cycle-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 11px 0; border-bottom: 1px solid var(--border); font-size: 13.5px; gap: 8px;
+  }
+  .cycle-item:last-child { border-bottom: none; }
+  .toast {
+    position: fixed; top: 18px; left: 50%; transform: translateX(-50%);
+    background: var(--text); color: var(--card-solid);
+    padding: 10px 18px; border-radius: 999px; font-size: 13px; font-weight: 700;
+    z-index: 120; box-shadow: var(--shadow);
+  }
+  .confetti {
+    position: fixed; width: 10px; height: 10px; border-radius: 50%;
+    pointer-events: none; z-index: 110; animation: pop 0.9s ease-out forwards;
+  }
+  @keyframes pop {
+    0% { transform: translate(0, 0) scale(1); opacity: 1; }
+    100% { transform: translate(var(--dx), var(--dy)) scale(0.4); opacity: 0; }
+  }
+  .overlay {
+    position: fixed; inset: 0; background: rgba(23, 17, 23, 0.45); backdrop-filter: blur(8px);
+    z-index: 60; display: flex; align-items: flex-end; justify-content: center; padding: 14px;
+  }
+  .overlay.full { background: var(--bg-grad); background-color: var(--bg); align-items: center; padding: 20px; }
+  .overlay-card, .sheet {
+    width: 100%; max-width: 440px; background: var(--card-solid); border: 1px solid var(--border);
+    border-radius: 28px; padding: 22px; box-shadow: var(--shadow); max-height: 88vh; overflow-y: auto;
+  }
+  .sheet { animation: sheetUp 0.25s ease-out; }
+  @keyframes sheetUp { from { transform: translateY(30px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+  .hidden { display: none !important; }
+  h2, h3 { margin: 0 0 10px; letter-spacing: -0.2px; }
+  .bar-chart { display: flex; align-items: flex-end; gap: 8px; height: 124px; padding-top: 12px; }
+  .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+  .bar { width: 100%; max-width: 34px; border-radius: 10px 10px 5px 5px; background: linear-gradient(180deg, var(--pink), var(--lavender)); transition: height 0.5s; }
+  .bar-lbl { font-size: 10px; color: var(--muted); font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="petals" id="petals"></div>
+
+<!-- PIN LOCK -->
+<div class="overlay full hidden" id="pinLock">
+  <div class="overlay-card" style="text-align:center">
+    <h2 data-i18n="enterPin">Enter PIN</h2>
+    <p style="font-size:13px;color:var(--muted)" data-i18n="pinSub">Your private cycle journal</p>
+    <input type="password" id="pinUnlockInput" inputmode="numeric" maxlength="6" placeholder="••••" style="text-align:center;font-size:24px;letter-spacing:8px">
+    <div class="btn-row"><button class="btn" id="pinUnlockBtn" data-i18n="unlock">Unlock</button></div>
+    <p id="pinError" style="color:var(--danger);font-size:12.5px;margin-top:8px"></p>
+  </div>
+</div>
+
+<!-- ONBOARDING -->
+<div class="overlay full hidden" id="onboarding">
+  <div class="overlay-card">
+    <h2 style="text-align:center" data-i18n="welcomeTitle">Welcome to Bloom 🌸</h2>
+    <p style="font-size:13px;color:var(--muted);text-align:center" data-i18n="welcomeSub">Everything stays privately on your device.</p>
+    <label data-i18n="yourName">Your name</label>
+    <input type="text" id="obName" placeholder="e.g. Nethmi">
+    <label data-i18n="lastPeriodStart">Last period start date</label>
+    <input type="date" id="obStart">
+    <label data-i18n="usualCycle">Usual cycle length (days)</label>
+    <input type="number" id="obCycle" value="28" min="15" max="60">
+    <label data-i18n="usualPeriod">Usual period length (days)</label>
+    <input type="number" id="obPeriod" value="5" min="1" max="15">
+    <div class="btn-row" style="margin-top:16px">
+      <button class="btn" id="obSaveBtn" data-i18n="startTracking">Start Tracking</button>
+    </div>
+  </div>
+</div>
+
+<!-- DAY DETAIL BOTTOM SHEET -->
+<div class="overlay hidden" id="daySheet">
+  <div class="sheet" id="daySheetBody"></div>
+</div>
+
+<div class="app">
+  <div class="header">
+    <div class="user-info">
+      <div class="avatar" id="headerAvatar">🌸</div>
+      <div>
+        <div style="font-weight:900;font-size:15px" id="greetingText">Hello</div>
+        <div style="font-size:11.5px;color:var(--muted);font-weight:600" id="todayText"></div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn" id="langToggle">සිංහල</button>
+      <button class="icon-btn" id="themeToggle">🌙</button>
+    </div>
+  </div>
+  <main id="content"></main>
+</div>
+
+<nav class="nav" id="nav">
+  <button data-tab="home" class="active">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 10.5L12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>
+    <span data-i18n="navHome">Home</span>
+  </button>
+  <button data-tab="calendar">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+    <span data-i18n="navCal">Calendar</span>
+  </button>
+  <button data-tab="log">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+    <span data-i18n="navLog">Log</span>
+  </button>
+  <button data-tab="insights">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+    <span data-i18n="navInsights">Insights</span>
+  </button>
+  <button data-tab="settings">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    <span data-i18n="navSettings">Settings</span>
+  </button>
+</nav>
+
+<script>
+const STORAGE_KEY = 'bloom_cycle_tracker_v2';
+
+const I18N = {
+  en: {
+    navHome:'Home', navCal:'Calendar', navLog:'Log', navInsights:'Insights', navSettings:'Settings',
+    welcomeTitle:'Welcome to Bloom 🌸', welcomeSub:'Everything stays privately on your device.',
+    yourName:'Your name', lastPeriodStart:'Last period start date', usualCycle:'Usual cycle length (days)',
+    usualPeriod:'Usual period length (days)', startTracking:'Start Tracking',
+    enterPin:'Enter PIN', pinSub:'Your private cycle journal', unlock:'Unlock',
+    hi:'Hi', cycleDay:'Day', nextPeriod:'Next period', daysLeft:'days left', daysLate:'days late',
+    periodStarted:'Period started', periodEnded:'Period ended',
+    phase_menstrual:'Menstrual', phase_follicular:'Follicular', phase_ovulation:'Ovulation', phase_luteal:'Luteal',
+    disclaimer:'Predictions are estimates based on your logs — not contraception or medical diagnosis.',
+    recorded:'Recorded period', predicted:'Predicted', fertile:'Fertile window', ovulation:'Est. ovulation',
+    saveLog:'Save Daily Log', flow:'Flow', pain:'Pain (0-10)', mood:'Mood', symptoms:'Symptoms',
+    sleep:'Sleep (hours)', notes:'Notes', avgCycle:'Avg Cycle', avgPeriod:'Avg Period',
+    cycleHistory:'Cycle History', commonSymptoms:'Common Symptoms',
+    addPast:'Add / Edit cycles', exportData:'Export Backup', importData:'Import Backup',
+    deleteAll:'Delete All Data', setPin:'Set/Change PIN', removePin:'Remove PIN',
+    profilePhoto:'Profile Photo', bgPhoto:'Background Photo', removeBg:'Remove Background',
+    langBtn:'සිංහල', sweetMsg:'You are doing great — listen to your body today 💕',
+    tips: {
+      menstrual:'Rest warmly today, drink ginger tea, and be extra gentle with yourself. 💗',
+      follicular:'Energy is rising! A lovely day for a walk, fresh fruits, or a creative hobby. 🌿',
+      ovulation:'You may feel bright and social today. Stay hydrated and shine! ✨',
+      luteal:'Slow down with cozy snacks, magnesium-rich foods, and good sleep. 🌙'
+    }
+  },
+  si: {
+    navHome:'මුල් පිටුව', navCal:'දින දර්ශනය', navLog:'සටහන්', navInsights:'විස්තර', navSettings:'සැකසුම්',
+    welcomeTitle:'Bloom වෙත සාදරයෙන් පිළිගනිමු 🌸', welcomeSub:'ඔයාගේ සියලුම දත්ත ආරක්ෂිතව ඔයාගේ ෆෝන් එකේම විතරයි සේව් වෙන්නේ.',
+    yourName:'ඔයාගේ නම', lastPeriodStart:'අවසන් වරට ඔසප් වීම පටන් ගත් දිනය', usualCycle:'සාමාන්‍ය චක්‍රයේ දින ගණන',
+    usualPeriod:'සාමාන්‍යයෙන් ඔසප් වීම පවතින දින ගණන', startTracking:'ආරම්භ කරන්න',
+    enterPin:'PIN අංකය ඇතුළත් කරන්න', pinSub:'ඔයාගේ පෞද්ගලික සටහන්', unlock:'විවෘත කරන්න',
+    hi:'ආයුබෝවන්', cycleDay:'දිනය', nextPeriod:'ඊළඟ ඔසප් දිනය', daysLeft:'දින ඉතිරියි', daysLate:'දින ප්‍රමාදයි',
+    periodStarted:'ඔසප් වීම පටන් ගත්තා', periodEnded:'ඔසප් වීම අවසන් වුණා',
+    phase_menstrual:'ඔසප් අවධිය', phase_follicular:'ෆොලිකියුලර් අවධිය', phase_ovulation:'ඩිම්බ මෝචනය', phase_luteal:'ලූටියල් අවධිය',
+    disclaimer:'මෙම පුරෝකථනයන් ඇස්තමේන්තු පමණි. උපත් පාලන ක්‍රමයක් හෝ වෛද්‍ය රෝග විනිශ්චයක් නොවේ.',
+    recorded:'සටහන් කළ දින', predicted:'අනුමාන කළ දින', fertile:'සරු කාලය', ovulation:'ඩිම්බ මෝචනය',
+    saveLog:'සටහන සේව් කරන්න', flow:'රුධිර වහනය', pain:'වේදනාව (0-10)', mood:'මනෝභාවය', symptoms:'රෝග ලක්ෂණ',
+    sleep:'නින්ද (පැය)', notes:'වෙනත් සටහන්', avgCycle:'සාමාන්‍ය චක්‍රය', avgPeriod:'සාමාන්‍ය කාලය',
+    cycleHistory:'පසුගිය චක්‍ර', commonSymptoms:'බහුල රෝග ලක්ෂණ',
+    addPast:'චක්‍ර එකතු / සංස්කරණය', exportData:'Backup ගන්න', importData:'Backup දාන්න',
+    deleteAll:'සියලු දත්ත මකන්න', setPin:'PIN දාන්න/වෙනස් කරන්න', removePin:'PIN ඉවත් කරන්න',
+    profilePhoto:'ප්‍රොෆයිල් පින්තූරය', bgPhoto:'පසුබිම් පින්තූරය', removeBg:'පසුබිම ඉවත් කරන්න',
+    langBtn:'English', sweetMsg:'ඔයා හරිම හොඳයි — අද ඔයාගේ ශරීරයට සවන් දෙන්න 💕',
+    tips: {
+      menstrual:'අද හොඳින් විවේක ගන්න, උණුසුම් ඉඟුරු තේ ටිකක් බොන්න. ඔයා ගැන ආදරයෙන් බලාගන්න. 💗',
+      follicular:'අද ඔයාට හොඳ ජවයක් දැනෙයි! පලතුරු ටිකක් කාලා ආස දෙයක් කරන්න. 🌿',
+      ovulation:'අද ඔයා ගොඩක් ප්‍රබෝධමත්ව ඉන්න දවසක්. වතුර හොඳට බොන්න! ✨',
+      luteal:'හොඳට නිදාගන්න, මනස සැහැල්ලුවෙන් තියාගන්න. ඔයා හරිම හොඳයි. 🌙'
+    }
+  }
+};
+
+function toLocalYMD(d) {
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function parseYMD(s) { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); }
+function addDays(ymd, n) { const d = parseYMD(ymd); d.setDate(d.getDate()+n); return toLocalYMD(d); }
+function diffDays(a, b) { return Math.round((parseYMD(b) - parseYMD(a)) / 86400000); }
+const todayYMD = () => toLocalYMD(new Date());
+
+let state = {
+  profile: null,
+  cycles: [],
+  logs: {},
+  settings: { lang: 'en', theme: 'light', pin: null, avatar: null, bg: null }
+};
+let currentTab = 'home';
+let calMonth = new Date().getMonth();
+let calYear = new Date().getFullYear();
+let selectedLogDate = todayYMD();
+
+function loadState() {
+  try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) state = { ...state, ...JSON.parse(raw) }; } catch(e){}
+}
+function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+const t = k => (I18N[state.settings.lang]?.[k]) || I18N.en[k] || k;
+
+function getSortedCycles() { return [...state.cycles].sort((a,b) => a.start.localeCompare(b.start)); }
+function getCycleStats() {
+  const cycles = getSortedCycles(), lengths = [];
+  for (let i=1; i<cycles.length; i++) {
+    const l = diffDays(cycles[i-1].start, cycles[i].start);
+    if (l >= 10 && l <= 120) lengths.push(l);
+  }
+  const recent6 = lengths.slice(-6);
+  const avgCycle = recent6.length ? Math.round(recent6.reduce((a,b)=>a+b,0)/recent6.length) : (state.profile?.usualCycle || 28);
+  const pLens = cycles.filter(c=>c.end).map(c=>diffDays(c.start,c.end)+1).filter(l=>l>=1&&l<=20);
+  const avgPeriod = pLens.length ? Math.round(pLens.reduce((a,b)=>a+b,0)/pLens.length) : (state.profile?.usualPeriod || 5);
+  const variation = recent6.length >= 2 ? (Math.max(...recent6) - Math.min(...recent6)) : 0;
+  return { avgCycle, avgPeriod, lengths, variation, recent6 };
+}
+
+function getPrediction() {
+  const cycles = getSortedCycles();
+  if (!cycles.length) return null;
+  const last = cycles[cycles.length-1];
+  const { avgCycle, avgPeriod, variation } = getCycleStats();
+  const nextPeriod = addDays(last.start, avgCycle);
+  const ovulation = addDays(nextPeriod, -14);
+  const fertileStart = addDays(ovulation, -5);
+  const fertileEnd = addDays(ovulation, 1);
+  const today = todayYMD();
+  const cycleDay = diffDays(last.start, today) + 1;
+  const daysToNext = diffDays(today, nextPeriod);
+  let phase = 'luteal';
+  if (cycleDay >= 1 && cycleDay <= avgPeriod) phase = 'menstrual';
+  else if (today === ovulation) phase = 'ovulation';
+  else if (cycleDay > avgPeriod && today < fertileStart) phase = 'follicular';
+  else if (today > fertileEnd) phase = 'luteal';
+  else phase = 'follicular';
+  return { last, avgCycle, avgPeriod, variation, nextPeriod, ovulation, fertileStart, fertileEnd, cycleDay, daysToNext, phase };
+}
+
+function getHealthAlerts(pred) {
+  const alerts = [];
+  if (!pred) return alerts;
+  const { lengths, avgCycle } = getCycleStats();
+  const lastLen = pred.last.end ? diffDays(pred.last.start, pred.last.end) + 1 : 0;
+  const si = state.settings.lang === 'si';
+  if (pred.daysToNext < 0) alerts.push(si ? `ඔසප් දිනය දින ${Math.abs(pred.daysToNext)} ක් ප්‍රමාදයි. Pregnancy test එකක් ගැන සලකා බලන්න.` : `Your period is ${Math.abs(pred.daysToNext)} days late. If pregnancy is possible, consider a pregnancy test.`);
+  if (pred.daysToNext < -90) alerts.push(si ? 'මාස 3කට වඩා ඔසප් වීම නැහැ — වෛද්‍ය උපදෙස් ගන්න.' : 'No period for 3 months — please consider seeing a doctor.');
+  if (lengths.some(l=>l<21||l>35) || avgCycle<21 || avgCycle>35) alerts.push(si ? 'චක්‍රය දින 21ට අඩු හෝ 35ට වැඩි නම් වෛද්‍යවරයෙක් හමුවන්න.' : 'Cycles under 21 or over 35 days — consider checking with a doctor.');
+  if (lastLen > 7) alerts.push(si ? 'රුධිර වහනය දින 7කට වඩා පවතී — වෛද්‍ය උපදෙස් ගන්න.' : 'Bleeding over 7 days — consider seeing a doctor.');
+  const logs = Object.values(state.logs);
+  if (logs.some(l=>l.pain>=9)) alerts.push(si ? 'දෛනික වැඩ නතර වන තරම් වේදනාවක් නම් වෛද්‍යවරයෙක් හමුවන්න.' : 'Pain stopping normal activities — consider seeing a doctor.');
+  if (logs.some(l=>l.flow==='very_heavy')) alerts.push(si ? 'පැයකට වරක් පෑඩ් එකක් පිරෙනවා නම් වෛද්‍යවරයෙක් හමුවන්න.' : 'Soaking through every hour for hours — please see a doctor.');
+  return alerts;
+}
+
+function phaseSVG(phase) {
+  const map = {
+    menstrual: `<svg width="56" height="44" viewBox="0 0 64 50"><path d="M32 6 C22 22 14 28 14 36 a18 18 0 0 0 36 0 c0-8-8-14-18-30z" fill="#f48fb1" opacity="0.28"/><path d="M32 14 C25 26 20 30 20 36 a12 12 0 0 0 24 0 c0-6-5-10-12-22z" fill="#e75c90"/></svg>`,
+    follicular: `<svg width="56" height="44" viewBox="0 0 64 50"><path d="M32 44 V18" stroke="#66bb6a" stroke-width="4" stroke-linecap="round"/><path d="M32 30 C16 28 14 14 26 16 C30 17 32 24 32 30z" fill="#81c784"/><path d="M32 24 C48 22 50 8 38 10 C34 11 32 18 32 24z" fill="#a5d6a7"/></svg>`,
+    ovulation: `<svg width="56" height="44" viewBox="0 0 64 50"><circle cx="32" cy="25" r="14" fill="#b39ddb" opacity="0.3"/><circle cx="32" cy="25" r="8" fill="#9d7ee0"/></svg>`,
+    luteal: `<svg width="56" height="44" viewBox="0 0 64 50"><path d="M40 8 A18 18 0 1 0 46 38 A14 14 0 1 1 40 8z" fill="#ffab91"/></svg>`
+  };
+  return map[phase] || map.menstrual;
+}
+
+function toast(msg) {
+  const el = document.createElement('div'); el.className = 'toast'; el.textContent = msg;
+  document.body.appendChild(el); setTimeout(()=>el.remove(), 2200);
+}
+function celebrate() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cols = ['#f48fb1','#b39ddb','#ffab91','#ffe082'];
+  for (let i=0;i<14;i++){
+    const d = document.createElement('div'); d.className='confetti';
+    d.style.left='50%'; d.style.top='50%'; d.style.background=cols[i%cols.length];
+    d.style.setProperty('--dx',`${(Math.random()-0.5)*220}px`);
+    d.style.setProperty('--dy',`${(Math.random()-0.5)*220}px`);
+    document.body.appendChild(d); setTimeout(()=>d.remove(),900);
+  }
+}
+function initPetals() {
+  const wrap = document.getElementById('petals'); wrap.innerHTML = '';
+  for (let i=0;i<10;i++){
+    const p = document.createElement('div'); p.className='petal';
+    p.style.left=`${Math.random()*100}%`; p.style.animationDuration=`${8+Math.random()*10}s`;
+    p.style.animationDelay=`${Math.random()*6}s`; wrap.appendChild(p);
+  }
+}
+function applyThemeAndLang() {
+  document.documentElement.setAttribute('data-theme', state.settings.theme);
+  document.getElementById('themeToggle').textContent = state.settings.theme === 'dark' ? '☀️' : '🌙';
+  document.getElementById('langToggle').textContent = t('langBtn');
+  document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = t(el.getAttribute('data-i18n')));
+  const av = document.getElementById('headerAvatar');
+  av.innerHTML = state.settings.avatar ? `<img src="${state.settings.avatar}" alt="avatar">` : (state.profile?.name?.[0]?.toUpperCase() || '🌸');
+  if (state.settings.bg) { document.body.style.backgroundImage = `url(${state.settings.bg})`; document.body.classList.add('has-bg'); }
+  else { document.body.style.backgroundImage = ''; document.body.classList.remove('has-bg'); }
+  document.getElementById('greetingText').textContent = `${t('hi')}, ${state.profile?.name || 'Friend'} 💕`;
+  document.getElementById('todayText').textContent = new Date().toLocaleDateString(state.settings.lang==='si'?'si-LK':'en-US',{weekday:'long',month:'short',day:'numeric'});
+}
+function compressImage(file, maxSize, cb) {
+  const r = new FileReader();
+  r.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      let w = img.width, h = img.height;
+      if (w>h && w>maxSize){h=Math.round(h*maxSize/w);w=maxSize;} else if(h>maxSize){w=Math.round(w*maxSize/h);h=maxSize;}
+      c.width=w; c.height=h; c.getContext('2d').drawImage(img,0,0,w,h);
+      cb(c.toDataURL('image/jpeg',0.72));
+    };
+    img.src = e.target.result;
+  };
+  r.readAsDataURL(file);
+}
+
+function render() {
+  applyThemeAndLang();
+  const c = document.getElementById('content');
+  if (currentTab==='home') c.innerHTML = renderHome();
+  else if (currentTab==='calendar') c.innerHTML = renderCalendar();
+  else if (currentTab==='log') c.innerHTML = renderLog();
+  else if (currentTab==='insights') c.innerHTML = renderInsights();
+  else if (currentTab==='settings') c.innerHTML = renderSettings();
+  bindTabEvents();
+}
+
+function renderHome() {
+  const pred = getPrediction();
+  const alerts = getHealthAlerts(pred);
+  if (!pred) return `<div class="card fade-in"><p>Add your first period start date to begin.</p></div>`;
+  const C = 2*Math.PI*100, pct = Math.min(1, Math.max(0.05, pred.cycleDay/pred.avgCycle)), offset = C*(1-pct);
+  const subText = pred.daysToNext >= 0 ? `${pred.daysToNext} ${t('daysLeft')}` : `${Math.abs(pred.daysToNext)} ${t('daysLate')}`;
+  const rangeText = pred.variation > 7 ? `${addDays(pred.nextPeriod,-Math.round(pred.variation/2))} – ${addDays(pred.nextPeriod,Math.round(pred.variation/2))}` : pred.nextPeriod;
+  const phases = ['menstrual','follicular','ovulation','luteal'];
+
+  return `
+    <div class="card fade-in" style="text-align:center">
+      <div class="phase-pills">
+        ${phases.map(p => `<span class="phase-pill ${pred.phase===p?'active':''}">${t('phase_'+p)}</span>`).join('')}
+      </div>
+      <div class="ring-wrap">
+        <svg viewBox="0 0 244 244">
+          <defs>
+            <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#f48fb1"/><stop offset="55%" stop-color="#e75c90"/><stop offset="100%" stop-color="#b39ddb"/>
+            </linearGradient>
+          </defs>
+          <circle class="ring-bg" cx="122" cy="122" r="100"></circle>
+          <circle class="ring-fg" cx="122" cy="122" r="100" stroke-dasharray="${C}" stroke-dashoffset="${offset}"></circle>
+        </svg>
+        <div class="ring-center">
+          <div>${phaseSVG(pred.phase)}</div>
+          <div class="ring-day">${t('cycleDay')} ${pred.cycleDay}</div>
+          <div class="ring-phase">${t('phase_'+pred.phase)}</div>
+          <div class="ring-sub">${subText}</div>
+        </div>
+      </div>
+      <div class="meta-strip">
+        <div class="meta-box"><div class="meta-lbl">${t('nextPeriod')}</div><div class="meta-val">${rangeText}</div></div>
+        <div class="meta-box alt"><div class="meta-lbl">${t('ovulation')}</div><div class="meta-val">${pred.ovulation}</div></div>
+      </div>
+      <div class="btn-row">
+        <button class="btn" id="btnStarted">${t('periodStarted')}</button>
+        <button class="btn secondary" id="btnEnded">${t('periodEnded')}</button>
+      </div>
+    </div>
+    ${alerts.map(a=>`<div class="alert-box fade-in">💡 ${a}</div>`).join('')}
+    <div class="tip-box fade-in">
+      <div style="font-weight:800;margin-bottom:4px">${t('sweetMsg')}</div>
+      ${I18N[state.settings.lang].tips[pred.phase]}
+    </div>
+    <p class="disclaimer">${t('disclaimer')}</p>
+  `;
+}
+
+function renderCalendar() {
+  const pred = getPrediction();
+  const periodDays = new Set();
+  state.cycles.forEach(c => {
+    const end = c.end || addDays(c.start, (state.profile?.usualPeriod||5)-1);
+    let d = c.start; while (d <= end) { periodDays.add(d); d = addDays(d,1); }
+  });
+  const first = new Date(calYear, calMonth, 1);
+  const daysInMonth = new Date(calYear, calMonth+1, 0).getDate();
+  const startDow = first.getDay();
+  const monthLabel = first.toLocaleDateString(state.settings.lang==='si'?'si-LK':'en-US',{month:'long',year:'numeric'});
+  let cells = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(d=>`<div class="cal-dow">${d}</div>`).join('');
+  for (let i=0;i<startDow;i++) cells += `<div></div>`;
+  for (let day=1;day<=daysInMonth;day++){
+    const ymd = toLocalYMD(new Date(calYear, calMonth, day));
+    let cls = 'cal-day';
+    if (ymd===todayYMD()) cls+=' today';
+    if (periodDays.has(ymd)) cls+=' period';
+    else if (pred && ymd>=pred.nextPeriod && ymd<=addDays(pred.nextPeriod,pred.avgPeriod-1)) cls+=' predicted';
+    else if (pred && ymd===pred.ovulation) cls+=' ovulation';
+    else if (pred && ymd>=pred.fertileStart && ymd<=pred.fertileEnd) cls+=' fertile';
+    cells += `<div class="${cls}" data-date="${ymd}">${day}${state.logs[ymd]?'<span class="dot"></span>':''}</div>`;
+  }
+  return `
+    <div class="card fade-in">
+      <div class="cal-head">
+        <button class="icon-btn" id="calPrev">◀</button>
+        <strong>${monthLabel}</strong>
+        <button class="icon-btn" id="calNext">▶</button>
+      </div>
+      <div class="cal-grid">${cells}</div>
+      <div class="legend">
+        <span><i class="swatch" style="background:var(--accent)"></i>${t('recorded')}</span>
+        <span><i class="swatch" style="background:var(--pink-soft);border:1px dashed var(--pink)"></i>${t('predicted')}</span>
+        <span><i class="swatch" style="background:var(--lavender-soft)"></i>${t('fertile')}</span>
+        <span><i class="swatch" style="background:var(--lavender)"></i>${t('ovulation')}</span>
+      </div>
+    </div>
+    <p class="disclaimer">${t('disclaimer')}</p>
+  `;
+}
+
+function openDaySheet(ymd) {
+  const log = state.logs[ymd];
+  const sheet = document.getElementById('daySheet');
+  document.getElementById('daySheetBody').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h3>${ymd}</h3>
+      <button class="icon-btn" id="closeSheet">✕</button>
+    </div>
+    ${log ? `
+      <p style="font-size:13.5px;margin:6px 0"><strong>${t('flow')}:</strong> ${log.flow||'None'} · <strong>${t('pain')}:</strong> ${log.pain}</p>
+      <p style="font-size:13.5px;margin:6px 0"><strong>${t('mood')}:</strong> ${log.mood||'-'} · <strong>${t('sleep')}:</strong> ${log.sleep}h</p>
+      <p style="font-size:13.5px;margin:6px 0"><strong>${t('symptoms')}:</strong> ${(log.symptoms||[]).join(', ')||'-'}</p>
+      <p style="font-size:13.5px;color:var(--muted)">${log.notes||''}</p>
+    ` : `<p style="font-size:13.5px;color:var(--muted)">No daily log for this date yet.</p>`}
+    <div class="btn-row">
+      ${ymd <= todayYMD() ? `<button class="btn" id="editDayLog">${t('navLog')}</button>` : ''}
+      <button class="btn secondary" id="setCycleStartDate">${t('periodStarted')}</button>
+    </div>
+  `;
+  sheet.classList.remove('hidden');
+  document.getElementById('closeSheet').onclick = () => sheet.classList.add('hidden');
+  sheet.onclick = e => { if (e.target === sheet) sheet.classList.add('hidden'); };
+  document.getElementById('editDayLog')?.addEventListener('click', () => {
+    selectedLogDate = ymd; currentTab = 'log'; sheet.classList.add('hidden');
+    document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab==='log'));
+    render();
+  });
+  document.getElementById('setCycleStartDate')?.addEventListener('click', () => {
+    if (ymd > todayYMD()) return toast('Cannot use future date');
+    if (state.cycles.some(c=>c.start===ymd)) return toast('Already recorded');
+    state.cycles.push({ id: Date.now(), start: ymd, end: null });
+    saveState(); sheet.classList.add('hidden'); celebrate(); toast('Cycle start saved 🌸'); render();
+  });
+}
+
+function renderLog() {
+  const existing = state.logs[selectedLogDate] || { flow:'', pain:0, mood:'', symptoms:[], sleep:7, notes:'' };
+  const moods = ['Happy','Calm','Tired','Sad','Anxious','Irritable'];
+  const syms = ['Cramps','Headache','Bloating','Acne','Back pain','Tender breasts','Spotting'];
+  return `
+    <div class="card fade-in">
+      <h3>${t('navLog')}</h3>
+      <label>Date</label><input type="date" id="logDate" value="${selectedLogDate}" max="${todayYMD()}">
+      <label>${t('flow')}</label>
+      <select id="logFlow">
+        <option value="">None</option>
+        <option value="light" ${existing.flow==='light'?'selected':''}>Light</option>
+        <option value="medium" ${existing.flow==='medium'?'selected':''}>Medium</option>
+        <option value="heavy" ${existing.flow==='heavy'?'selected':''}>Heavy</option>
+        <option value="very_heavy" ${existing.flow==='very_heavy'?'selected':''}>Very heavy (soaks hourly)</option>
+      </select>
+      <label>${t('pain')}: <span id="painVal">${existing.pain}</span></label>
+      <input type="range" id="logPain" min="0" max="10" value="${existing.pain}" style="width:100%">
+      <label>${t('mood')}</label>
+      <div class="chips" id="moodChips">${moods.map(m=>`<span class="chip ${existing.mood===m?'active':''}" data-mood="${m}">${m}</span>`).join('')}</div>
+      <label>${t('symptoms')}</label>
+      <div class="chips" id="symChips">${syms.map(s=>`<span class="chip ${(existing.symptoms||[]).includes(s)?'active':''}" data-sym="${s}">${s}</span>`).join('')}</div>
+      <label>${t('sleep')}</label><input type="number" id="logSleep" min="0" max="24" step="0.5" value="${existing.sleep}">
+      <label>${t('notes')}</label><textarea id="logNotes" rows="3">${existing.notes||''}</textarea>
+      <div class="btn-row"><button class="btn" id="saveLogBtn">${t('saveLog')}</button></div>
+    </div>
+  `;
+}
+
+function renderInsights() {
+  const { avgCycle, avgPeriod, recent6 } = getCycleStats();
+  const symCounts = {};
+  Object.values(state.logs).forEach(l=>(l.symptoms||[]).forEach(s=>symCounts[s]=(symCounts[s]||0)+1));
+  const topSyms = Object.entries(symCounts).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const maxLen = Math.max(35, ...recent6);
+  const cycles = getSortedCycles().reverse();
+  return `
+    <div class="card fade-in">
+      <h3>${t('navInsights')}</h3>
+      <div class="stat-grid">
+        <div class="stat"><div class="val">${avgCycle}</div><div class="lbl">${t('avgCycle')}</div></div>
+        <div class="stat"><div class="val">${avgPeriod}</div><div class="lbl">${t('avgPeriod')}</div></div>
+      </div>
+      <h3 style="margin-top:16px">${t('cycleHistory')}</h3>
+      <div class="bar-chart">
+        ${recent6.length ? recent6.map((len,i)=>`<div class="bar-col"><div style="font-size:11px;font-weight:700">${len}</div><div class="bar" style="height:${Math.round((len/maxLen)*90)}px"></div><div class="bar-lbl">#${i+1}</div></div>`).join('') : `<p style="font-size:13px;color:var(--muted)">Log more cycles to see your chart.</p>`}
+      </div>
+    </div>
+    <div class="card fade-in">
+      <h3>${t('commonSymptoms')}</h3>
+      ${topSyms.length ? topSyms.map(([s,n])=>`<div class="cycle-item"><span>${s}</span><strong>${n}×</strong></div>`).join('') : `<p style="font-size:13px;color:var(--muted)">No symptoms logged yet.</p>`}
+    </div>
+    <div class="card fade-in">
+      <h3>${t('addPast')}</h3>
+      <div class="btn-row">
+        <input type="date" id="pastStart" max="${todayYMD()}">
+        <button class="btn small" id="addPastBtn">Add</button>
+      </div>
+      <div style="margin-top:12px">
+        ${cycles.map(c=>`
+          <div class="cycle-item">
+            <span><strong>${c.start}</strong>${c.end?` → ${c.end}`:''}</span>
+            <div style="display:flex;gap:6px">
+              <button class="icon-btn" data-edit-end="${c.id}">End</button>
+              <button class="icon-btn" data-del-cycle="${c.id}">🗑</button>
+            </div>
+          </div>`).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function renderSettings() {
+  return `
+    <div class="card fade-in">
+      <h3>${t('navSettings')}</h3>
+      <label>${t('yourName')}</label><input type="text" id="setName" value="${state.profile?.name||''}">
+      <label>${t('usualCycle')}</label><input type="number" id="setCycle" value="${state.profile?.usualCycle||28}" min="15" max="60">
+      <label>${t('usualPeriod')}</label><input type="number" id="setPeriod" value="${state.profile?.usualPeriod||5}" min="1" max="15">
+      <div class="btn-row"><button class="btn" id="saveSettingsBtn">Save Profile</button></div>
+    </div>
+    <div class="card fade-in">
+      <label>${t('profilePhoto')}</label><input type="file" id="avatarInput" accept="image/*">
+      <label>${t('bgPhoto')}</label><input type="file" id="bgInput" accept="image/*">
+      <div class="btn-row"><button class="btn secondary small" id="removeBgBtn">${t('removeBg')}</button></div>
+    </div>
+    <div class="card fade-in">
+      <div class="btn-row">
+        <button class="btn secondary" id="setPinBtn">${t('setPin')}</button>
+        <button class="btn secondary" id="removePinBtn">${t('removePin')}</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn secondary" id="exportBtn">${t('exportData')}</button>
+        <label class="btn secondary" style="text-align:center;margin:0;cursor:pointer">${t('importData')}<input type="file" id="importInput" accept=".json" class="hidden"></label>
+      </div>
+      <div class="btn-row"><button class="btn danger" id="deleteAllBtn">${t('deleteAll')}</button></div>
+    </div>
+  `;
+}
+
+function bindTabEvents() {
+  const qs = id => document.getElementById(id);
+  if (currentTab==='home') {
+    qs('btnStarted')?.addEventListener('click', () => {
+      const today = todayYMD();
+      if (state.cycles.some(c=>c.start===today)) return toast('Already recorded today');
+      state.cycles.push({ id:Date.now(), start:today, end:null });
+      saveState(); celebrate(); toast('Recorded! Take care 💗'); render();
+    });
+    qs('btnEnded')?.addEventListener('click', () => {
+      const cycles = getSortedCycles(); if (!cycles.length) return;
+      cycles[cycles.length-1].end = todayYMD();
+      saveState(); celebrate(); toast('Period ended saved ✨'); render();
+    });
+  }
+  if (currentTab==='calendar') {
+    qs('calPrev')?.addEventListener('click', () => { calMonth--; if(calMonth<0){calMonth=11;calYear--;} render(); });
+    qs('calNext')?.addEventListener('click', () => { calMonth++; if(calMonth>11){calMonth=0;calYear++;} render(); });
+    document.querySelectorAll('.cal-day[data-date]').forEach(el => el.addEventListener('click', () => openDaySheet(el.dataset.date)));
+  }
+  if (currentTab==='log') {
+    qs('logDate')?.addEventListener('change', e => { selectedLogDate=e.target.value; render(); });
+    qs('logPain')?.addEventListener('input', e => { qs('painVal').textContent=e.target.value; });
+    document.querySelectorAll('#moodChips .chip').forEach(ch => ch.addEventListener('click', () => {
+      document.querySelectorAll('#moodChips .chip').forEach(x=>x.classList.remove('active')); ch.classList.add('active');
+    }));
+    document.querySelectorAll('#symChips .chip').forEach(ch => ch.addEventListener('click', () => ch.classList.toggle('active')));
+    qs('saveLogBtn')?.addEventListener('click', () => {
+      const moodEl = document.querySelector('#moodChips .chip.active');
+      const syms = [...document.querySelectorAll('#symChips .chip.active')].map(x=>x.dataset.sym);
+      state.logs[selectedLogDate] = { flow:qs('logFlow').value, pain:Number(qs('logPain').value), mood:moodEl?moodEl.dataset.mood:'', symptoms:syms, sleep:Number(qs('logSleep').value), notes:qs('logNotes').value };
+      saveState(); celebrate(); toast('Log saved 🌸');
+    });
+  }
+  if (currentTab==='insights') {
+    qs('addPastBtn')?.addEventListener('click', () => {
+      const d = qs('pastStart').value;
+      if (!d || d>todayYMD()) return toast('Pick a valid past date');
+      if (state.cycles.some(c=>c.start===d)) return toast('Duplicate date');
+      state.cycles.push({ id:Date.now(), start:d, end:null }); saveState(); toast('Added!'); render();
+    });
+    document.querySelectorAll('[data-edit-end]').forEach(btn => btn.addEventListener('click', () => {
+      const c = state.cycles.find(x=>x.id===Number(btn.dataset.editEnd)); if (!c) return;
+      const end = prompt('End date (YYYY-MM-DD):', c.end || c.start);
+      if (end && /^\d{4}-\d{2}-\d{2}$/.test(end) && end >= c.start && end <= todayYMD()) { c.end = end; saveState(); render(); }
+    }));
+    document.querySelectorAll('[data-del-cycle]').forEach(btn => btn.addEventListener('click', () => {
+      if (!confirm('Delete this cycle entry?')) return;
+      state.cycles = state.cycles.filter(c=>c.id!==Number(btn.dataset.delCycle)); saveState(); render();
+    }));
+  }
+  if (currentTab==='settings') {
+    qs('saveSettingsBtn')?.addEventListener('click', () => {
+      state.profile.name = qs('setName').value.trim()||'Friend';
+      state.profile.usualCycle = Number(qs('setCycle').value)||28;
+      state.profile.usualPeriod = Number(qs('setPeriod').value)||5;
+      saveState(); toast('Profile saved'); render();
+    });
+    qs('avatarInput')?.addEventListener('change', e => { if(e.target.files[0]) compressImage(e.target.files[0],200,u=>{state.settings.avatar=u;saveState();render();toast('Avatar updated');}); });
+    qs('bgInput')?.addEventListener('change', e => { if(e.target.files[0]) compressImage(e.target.files[0],900,u=>{state.settings.bg=u;saveState();render();toast('Background updated');}); });
+    qs('removeBgBtn')?.addEventListener('click', () => { state.settings.bg=null; saveState(); render(); });
+    qs('setPinBtn')?.addEventListener('click', () => { const p=prompt('Enter 4-6 digit PIN:'); if(p&&p.length>=4){state.settings.pin=p;saveState();toast('PIN enabled');} });
+    qs('removePinBtn')?.addEventListener('click', () => { state.settings.pin=null; saveState(); toast('PIN removed'); });
+    qs('exportBtn')?.addEventListener('click', () => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));
+      a.download = `bloom-backup-${todayYMD()}.json`; a.click();
+    });
+    qs('importInput')?.addEventListener('change', e => {
+      const f=e.target.files[0]; if(!f) return; const r=new FileReader();
+      r.onload = ev => { try{state=JSON.parse(ev.target.result);saveState();render();toast('Backup imported!');}catch{toast('Invalid file');} };
+      r.readAsText(f);
+    });
+    qs('deleteAllBtn')?.addEventListener('click', () => { if(confirm('Delete ALL data permanently?')){localStorage.removeItem(STORAGE_KEY);location.reload();} });
+  }
+}
+
+loadState(); initPetals();
+document.getElementById('obStart').max = todayYMD();
+document.getElementById('obStart').value = todayYMD();
+document.getElementById('langToggle').onclick = () => { state.settings.lang = state.settings.lang==='en'?'si':'en'; saveState(); render(); };
+document.getElementById('themeToggle').onclick = () => { state.settings.theme = state.settings.theme==='light'?'dark':'light'; saveState(); render(); };
+document.querySelectorAll('#nav button').forEach(btn => btn.addEventListener('click', () => {
+  currentTab = btn.dataset.tab;
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===currentTab));
+  render();
+}));
+document.getElementById('obSaveBtn').onclick = () => {
+  const name = document.getElementById('obName').value.trim()||'Friend';
+  const start = document.getElementById('obStart').value;
+  if (!start || start>todayYMD()) return alert('Pick a valid start date.');
+  state.profile = { name, usualCycle:Number(document.getElementById('obCycle').value)||28, usualPeriod:Number(document.getElementById('obPeriod').value)||5 };
+  state.cycles = [{ id:Date.now(), start, end:null }];
+  saveState(); document.getElementById('onboarding').classList.add('hidden'); celebrate(); render();
+};
+document.getElementById('pinUnlockBtn').onclick = () => {
+  if (document.getElementById('pinUnlockInput').value === state.settings.pin) { document.getElementById('pinLock').classList.add('hidden'); render(); }
+  else document.getElementById('pinError').textContent = 'Wrong PIN, try again.';
+};
+if (!state.profile) document.getElementById('onboarding').classList.remove('hidden');
+else if (state.settings.pin) document.getElementById('pinLock').classList.remove('hidden');
+else render();
+</script>
+</body>
+</html>
+
+
